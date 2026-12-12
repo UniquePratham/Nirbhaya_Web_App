@@ -44,13 +44,18 @@ import Image from 'next/image';
 
 import dynamic from 'next/dynamic';
 
-// Dynamically import the Spline component to avoid SSR errors; provide a small wrapper named SplineScene
-const Spline = dynamic(() => import('@splinetool/react-spline'), { ssr: false });
-
-const SplineScene: React.FC<{ scene: string; className?: string }> = ({ scene, className }) => {
-  // react-spline may not have perfect TypeScript types in this project; using the dynamic import without forcing a TS suppression
-  return <Spline scene={scene} className={className} />;
-};
+// The 3D character is client-only: three.js touches window on import.
+const GirlScene = dynamic(() => import('@/components/ui/GirlScene'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full flex items-center justify-center">
+      <div
+        className="w-10 h-10 rounded-full border-2 animate-spin"
+        style={{ borderColor: 'var(--primary)', borderTopColor: 'transparent' }}
+      />
+    </div>
+  ),
+});
 
 // Landing Page Component for Non-Authenticated Users
 const LandingPage = () => {
@@ -130,27 +135,6 @@ const LandingPage = () => {
     }
   ];
 
-  const testimonials = [
-    {
-      name: "Sarah Johnson",
-      role: "Safety Advocate",
-      content: "Nirbhaya has given me the confidence to travel alone. The instant alerts and location sharing features are incredibly reliable.",
-      avatar: "SJ"
-    },
-    {
-      name: "Dr. Maria Rodriguez",
-      role: "Healthcare Professional",
-      content: "As a healthcare worker working late shifts, this app provides essential peace of mind for me and my family.",
-      avatar: "MR"
-    },
-    {
-      name: "Priya Sharma",
-      role: "College Student",
-      content: "The emergency network feature helped me during a critical situation. My contacts were alerted immediately.",
-      avatar: "PS"
-    }
-  ];
-
   return (
     <div className="min-h-screen bg-background">
       {/* Navigation */}
@@ -183,14 +167,6 @@ const LandingPage = () => {
               </a>
               <a href="#how-it-works" className="relative font-medium transition-colors duration-300 group" style={{ color: 'var(--text-secondary)' }}>
                 How it Works
-                <span className="absolute -bottom-1 w-0 h-0.5 group-hover:w-full group-hover:left-0 transition-all duration-300 ease-out" style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)' }}></span>
-              </a>
-              <a href="#testimonials" className="relative font-medium transition-colors duration-300 group" style={{ color: 'var(--text-secondary)' }}>
-                Testimonials
-                <span className="absolute -bottom-1 w-0 h-0.5 group-hover:w-full group-hover:left-0 transition-all duration-300 ease-out" style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)' }}></span>
-              </a>
-              <a href="#pricing" className="relative font-medium transition-colors duration-300 group" style={{ color: 'var(--text-secondary)' }}>
-                Pricing
                 <span className="absolute -bottom-1 w-0 h-0.5 group-hover:w-full group-hover:left-0 transition-all duration-300 ease-out" style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)' }}></span>
               </a>
             </div>
@@ -247,20 +223,6 @@ const LandingPage = () => {
               onClick={() => setMobileMenuOpen(false)}
             >
               How it Works
-            </a>
-            <a
-              href="#testimonials"
-              className="block px-3 py-2 rounded-md text-base font-medium text-secondary hover:text-primary hover:bg-surface-light transition-all duration-300"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Testimonials
-            </a>
-            <a
-              href="#pricing"
-              className="block px-3 py-2 rounded-md text-base font-medium text-secondary hover:text-primary hover:bg-surface-light transition-all duration-300"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Pricing
             </a>
 
             {/* Mobile Auth Buttons */}
@@ -384,32 +346,19 @@ const LandingPage = () => {
 
                 {/* 3D Scene Container */}
                 <div className="relative w-full h-full">
-                  <SplineScene
-                    scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode"
-                    className="w-full h-full"
-                  />
+                  <GirlScene className="w-full h-full" />
 
-                  {/* Interactive Mouth Hover Area - Positioned above robot's mouth */}
-                  <div
-                    className="opacity-0 hover-area absolute top-2/7 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-12 h-8 rounded-full z-10"
-                    onMouseEnter={handleMouthHover}
-                    onMouseLeave={handleMouthLeave}
-                  />
-
-                  {/* Comic Book Style Speech Bubble - Top Right Corner */}
+                  {/* Speech bubble, shown while she is being interacted with */}
                   {showSpeechBubble && (
-                    <div className="absolute top-58 right-0 z-20">
-                      <div className="speech-bubble-container">
-                        <div className="speech-bubble max-w-xs">
-                          <p className="text-sm">
-                            {currentMessage}
-                          </p>
-                        </div>
+                    <div className="absolute top-6 right-4 z-20 max-w-[15rem]">
+                      <div className="rounded-2xl bg-white/95 px-4 py-3 shadow-xl" style={{ border: '2px solid var(--primary)' }}>
+                        <p className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+                          {currentMessage}
+                        </p>
                       </div>
                     </div>
                   )}
                 </div>
-
                 {/* Overlay content */}
                 <div className="absolute bottom-6 left-6 right-6">
                   <div className="bg-white/90 backdrop-blur-lg rounded-2xl p-4 shadow-xl" style={{ border: '2px solid var(--primary)', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
@@ -553,253 +502,6 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* Enhanced Stats Section */}
-      <section className="py-24 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, var(--primary) 0%, var(--accent) 50%, var(--tertiary) 100%)' }}>
-        {/* Animated background elements */}
-        <div className="absolute inset-0">
-          <div className="absolute top-10 left-10 w-32 h-32 bg-surface-light/10 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-10 right-10 w-40 h-40 bg-surface/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
-          <div className="absolute top-1/2 left-1/3 w-24 h-24 bg-surface-light/10 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '2s' }}></div>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-black text-white mb-4">
-              Trusted by Thousands
-              <span className="block text-lg font-normal opacity-80 mt-2">Real impact, real protection</span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center text-white">
-            <div className="group relative">
-              <div className="bg-glass-light backdrop-blur-lg rounded-3xl p-8 border-light hover:bg-glass-medium transition-all duration-500 hover:scale-105 hover:shadow-2xl">
-                <div className="text-5xl md:text-6xl font-black mb-4 bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent animate-pulse">
-                  50K+
-                </div>
-                <div className="text-xl font-bold mb-2">
-                  Lives Protected
-                </div>
-                <div className="text-sm opacity-80">
-                  Users trusting our platform worldwide
-                </div>
-                <div className="absolute inset-0 rounded-3xl bg-surface-light/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-              </div>
-            </div>
-
-            <div className="group relative">
-              <div className="bg-glass-light backdrop-blur-lg rounded-3xl p-8 border-light hover:bg-glass-medium transition-all duration-500 hover:scale-105 hover:shadow-2xl">
-                <div className="text-5xl md:text-6xl font-black mb-4 bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent animate-pulse" style={{ animationDelay: '0.5s' }}>
-                  99.9%
-                </div>
-                <div className="text-xl font-bold mb-2">
-                  Uptime Reliability
-                </div>
-                <div className="text-sm opacity-80">
-                  Always there when you need us most
-                </div>
-                <div className="absolute inset-0 rounded-3xl bg-surface-light/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-              </div>
-            </div>
-
-            <div className="group relative">
-              <div className="bg-glass-light backdrop-blur-lg rounded-3xl p-8 border-light hover:bg-glass-medium transition-all duration-500 hover:scale-105 hover:shadow-2xl">
-                <div className="text-5xl md:text-6xl font-black mb-4 bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent animate-pulse" style={{ animationDelay: '1s' }}>
-                  &lt;2s
-                </div>
-                <div className="text-xl font-bold mb-2">
-                  Response Time
-                </div>
-                <div className="text-sm opacity-80">
-                  Lightning-fast emergency alerts
-                </div>
-                <div className="absolute inset-0 rounded-3xl bg-surface-light/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-24" style={{ backgroundColor: 'var(--surface)' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-20">
-            <h2 className="text-4xl md:text-5xl font-black mb-6" style={{ color: 'var(--text-primary)' }}>
-              Simple
-              <span className="bg-gradient-to-r bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(135deg, var(--primary), var(--accent))' }}> Pricing</span>
-            </h2>
-            <p className="text-xl max-w-3xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
-              Your safety shouldn&apos;t have a price tag. Start free and upgrade when you&apos;re ready for premium features.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Free Plan */}
-            <div className="relative bg-surface rounded-3xl p-8 shadow-lg border-light hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
-              <div className="text-center">
-                <h3 className="text-2xl font-bold text-primary mb-2">Free</h3>
-                <div className="text-4xl font-black text-primary mb-6">
-                  $0
-                  <span className="text-lg font-normal text-muted">/month</span>
-                </div>
-                <ul className="space-y-4 text-left mb-8">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Up to 3 emergency contacts</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Basic SOS alerts</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Location sharing</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">24/7 support</span>
-                  </li>
-                </ul>
-                <Button className="mt-10 xs:mt-0 w-full btn-secondary cursor-pointer text-white font-bold text-lg px-8 py-4 rounded-2xl shadow-lg hover:shadow-secondary/25 transition-all duration-500 hover:-translate-y-1">
-                  Get Started Free
-                </Button>
-              </div>
-            </div>
-
-            {/* Pro Plan */}
-            <div className="relative bg-surface-elevated rounded-3xl p-8 shadow-xl border-2 border-primary hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
-              <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                <span className="btn-primary-gradient text-white px-6 py-2 rounded-full text-sm font-bold">
-                  Most Popular
-                </span>
-              </div>
-              <div className="text-center">
-                <h3 className="text-2xl font-bold text-primary mb-2">Pro</h3>
-                <div className="text-4xl font-black text-primary mb-6">
-                  $9.99
-                  <span className="text-lg font-normal text-muted">/month</span>
-                </div>
-                <ul className="space-y-4 text-left mb-8">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Unlimited emergency contacts</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Advanced SOS with audio/video</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Real-time location tracking</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Smart alerts & notifications</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Priority support</span>
-                  </li>
-                </ul>
-                <Button className="w-full btn-primary-gradient text-white cursor-pointer font-bold text-lg px-8 py-4 rounded-2xl shadow-lg hover:shadow-primary/25 transition-all duration-500 hover:-translate-y-1">
-                  Start Pro Trial
-                </Button>
-              </div>
-            </div>
-
-            {/* Enterprise Plan */}
-            <div className="relative bg-surface rounded-3xl p-8 shadow-lg border-light hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
-              <div className="text-center">
-                <h3 className="text-2xl font-bold text-primary mb-2">Enterprise</h3>
-                <div className="text-4xl font-black text-primary mb-6">
-                  Custom
-                  <span className="text-lg font-normal text-muted">/pricing</span>
-                </div>
-                <ul className="space-y-4 text-left mb-8">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Everything in Pro</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Team management dashboard</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">API integrations</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Custom branding</span>
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-5 h-5 mr-3" style={{ color: 'var(--primary)' }} />
-                    <span className="text-muted">Dedicated support</span>
-                  </li>
-                </ul>
-                <Button variant="outline" className="w-full border-2 border-primary hover:border-accent text-secondary hover:text-primary hover:bg-surface-light cursor-pointer font-bold text-lg px-8 py-4 rounded-2xl transition-all duration-500 hover:-translate-y-1" style={{ '--hover-bg': 'var(--surface-light)', '--hover-color': 'var(--primary)' } as React.CSSProperties}>
-                  Contact Sales
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="text-center mt-16">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-center sm:space-x-6 lg:space-x-8 space-y-4 sm:space-y-0 bg-surface-light rounded-2xl p-4 sm:p-6 max-w-4xl mx-auto">
-              <div className="flex items-center justify-center space-x-2">
-                <Shield className="w-5 h-5 text-primary flex-shrink-0" />
-                <span className="text-secondary font-semibold text-sm sm:text-base">30-day money back guarantee</span>
-              </div>
-              <div className="flex items-center justify-center space-x-2">
-                <Lock className="w-5 h-5 text-primary flex-shrink-0" />
-                <span className="text-primary font-semibold text-sm sm:text-base">No setup fees</span>
-              </div>
-              <div className="flex items-center justify-center space-x-2">
-                <CheckCircle className="w-5 h-5 text-primary flex-shrink-0" />
-                <span className="text-primary font-semibold text-sm sm:text-base">Cancel anytime</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonials */}
-      <section id="testimonials" className="py-24" style={{ backgroundColor: 'var(--surface-light)' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-20">
-            <h2 className="text-4xl md:text-5xl font-black mb-6" style={{ color: 'var(--text-primary)' }}>
-              Trusted by
-              <span className="bg-gradient-to-r bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(135deg, var(--primary), var(--accent))' }}> Thousands</span>
-            </h2>
-            <p className="text-xl max-w-3xl mx-auto" style={{ color: 'var(--text-secondary)' }}>
-              Real stories from people who trust Nirbhaya to keep them safe every day.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {testimonials.map((testimonial, index) => (
-              <div key={index} className="bg-surface-light backdrop-blur-lg rounded-3xl p-8 shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 border-light">
-                <div className="flex items-center mb-6">
-                  <div className="w-12 h-12 btn-primary-gradient rounded-full flex items-center justify-center text-white font-bold mr-4 shadow-lg">
-                    {testimonial.avatar}
-                  </div>
-                  <div>
-                    <div className="font-bold text-primary">{testimonial.name}</div>
-                    <div className="text-sm text-muted">{testimonial.role}</div>
-                  </div>
-                </div>
-                <p className="text-secondary leading-relaxed mb-4">&ldquo;{testimonial.content}&rdquo;</p>
-
-                <div className="flex status-warning">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-current" />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Mobile App Download Section */}
       <section className="py-24 text-white relative overflow-hidden" style={{ background: 'linear-gradient(135deg, var(--secondary-dark) 0%, var(--tertiary) 50%, var(--primary) 100%)' }}>
         {/* Animated background elements */}
@@ -900,16 +602,13 @@ const LandingPage = () => {
 
               {/* App Store Stats */}
               <div className="flex items-center space-x-8 mt-8">
-                <div className="flex items-center space-x-2">
-                  <div className="flex status-warning">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-current" />
-                    ))}
-                  </div>
-                  <span className="text-white/70 text-sm">4.9/5 rating</span>
+                <div className="flex items-center space-x-2 text-white/70 text-sm">
+                  <Smartphone className="w-4 h-4" />
+                  <span>Runs in the browser — nothing to install</span>
                 </div>
-                <div className="text-white/70 text-sm">
-                  <span className="font-semibold text-white">50K+</span> downloads
+                <div className="flex items-center space-x-2 text-white/70 text-sm">
+                  <Lock className="w-4 h-4" />
+                  <span>Your data stays on your device</span>
                 </div>
               </div>
             </div>
@@ -1018,10 +717,6 @@ const LandingPage = () => {
                   <Shield className="w-4 h-4" />
                   <span>Privacy Protected</span>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Star className="w-4 h-4 fill-current status-warning" />
-                  <span>4.9/5 Rating</span>
-                </div>
               </div>
             </div>
 
@@ -1068,7 +763,6 @@ const LandingPage = () => {
                   <ul className="space-y-2 text-white/70 text-sm">
                     <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
                     <li><a href="#how-it-works" className="hover:text-white transition-colors">How it Works</a></li>
-                    <li><a href="#pricing" className="hover:text-white transition-colors">Pricing</a></li>
                     <li><a href="#" className="hover:text-white transition-colors">Help Center</a></li>
                   </ul>
                 </div>
@@ -1094,8 +788,8 @@ const LandingPage = () => {
                 </div>
 
                 <div className="flex items-center space-x-2 text-sm text-white/70">
-                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
-                  <span>All systems operational</span>
+                  <Shield className="w-3 h-3" />
+                  <span>Free and open source</span>
                 </div>
               </div>
             </div>
