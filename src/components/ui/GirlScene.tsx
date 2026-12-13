@@ -90,7 +90,6 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
       mesh.material = own;
     });
 
-    // Find the head bone so it can track the pointer.
     scene.traverse((o) => {
       if (o.name === 'head') headBone.current = o;
     });
@@ -116,16 +115,20 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
   }, [mood, actions]);
 
   useFrame((state, delta) => {
-    // Head tracks the pointer, damped and clamped.
+    // The mixer has to run first: it writes the head bone every frame, so
+    // anything set before it is overwritten. This was why she never looked
+    // at the pointer.
+    if (mixer) mixer.update(delta);
+
     if (headBone.current) {
-      const targetY = THREE.MathUtils.clamp(state.pointer.x * 0.5, -0.5, 0.5);
+      const targetY = THREE.MathUtils.clamp(state.pointer.x * 0.55, -0.55, 0.55);
       const targetX = THREE.MathUtils.clamp(-state.pointer.y * 0.3, -0.3, 0.3);
-      headBone.current.rotation.y += (targetY - headBone.current.rotation.y) * Math.min(1, delta * 5);
-      headBone.current.rotation.x += (targetX - headBone.current.rotation.x) * Math.min(1, delta * 5);
+      headBone.current.rotation.y += (targetY - headBone.current.rotation.y) * Math.min(1, delta * 6);
+      headBone.current.rotation.x += (targetX - headBone.current.rotation.x) * Math.min(1, delta * 6);
     }
+
     pointer.current.x = state.pointer.x;
     pointer.current.y = state.pointer.y;
-    if (mixer) mixer.update(delta);
   });
 
   return (
@@ -138,21 +141,27 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
 /** Frames the loaded model, whatever its native scale, and centres it. */
 function Framer({ target }: { target: React.MutableRefObject<THREE.Object3D | null> }) {
   const { camera } = useThree();
-  const done = useRef(false);
+  const tries = useRef(0);
 
   useFrame(() => {
-    if (done.current || !target.current) return;
+    // A skinned mesh has no useful bounding box until its bind pose is set,
+    // so keep measuring for a few frames rather than locking in the first
+    // (empty) result.
+    if (tries.current > 30 || !target.current) return;
+    tries.current += 1;
+
     const box = new THREE.Box3().setFromObject(target.current);
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3());
+    if (size.y < 0.01) return;
+
     const centre = box.getCenter(new THREE.Vector3());
-    const height = Math.max(size.y, 0.001);
+    const height = size.y;
     const fov = (camera as THREE.PerspectiveCamera).fov * (Math.PI / 180);
-    const dist = (height / 2) / Math.tan(fov / 2) * 1.5;
+    const dist = (height / 2) / Math.tan(fov / 2) * 1.45;
     camera.position.set(0, centre.y, dist);
     camera.lookAt(0, centre.y, 0);
     camera.updateProjectionMatrix();
-    done.current = true;
   });
 
   return null;
@@ -160,16 +169,24 @@ function Framer({ target }: { target: React.MutableRefObject<THREE.Object3D | nu
 
 export default function GirlScene({ className }: { className?: string }) {
   const [mood, setMood] = useState<Mood>('idle');
+  const [hint, setHint] = useState(true);
   const modelRef = useRef<THREE.Object3D | null>(null);
+
+  // The hint disappears the first time she is touched.
+  const engage = () => {
+    setMood('wave');
+    setHint(false);
+  };
 
   return (
     <div
       className={className}
-      onPointerEnter={() => setMood('wave')}
+      onPointerEnter={engage}
+      onPointerDown={engage}
       onPointerLeave={() => setMood('idle')}
       role="img"
-      aria-label="A friendly 3D schoolgirl. Move your pointer and she looks at you."
-      style={{ cursor: 'pointer', touchAction: 'manipulation' }}
+      aria-label="A friendly 3D schoolgirl. Move your pointer and she looks at you; tap her and she nods."
+      style={{ cursor: 'pointer', touchAction: 'manipulation', position: 'relative' }}
     >
       <Canvas
         shadows
@@ -195,6 +212,16 @@ export default function GirlScene({ className }: { className?: string }) {
           <Environment preset="apartment" />
         </Suspense>
       </Canvas>
+
+      {/* A one-line hint, so it is obvious she responds. */}
+      {hint && (
+        <div
+          className="pointer-events-none absolute top-2 left-0 right-0 text-center"
+          style={{ color: 'var(--text-secondary)', fontSize: '0.7rem' }}
+        >
+          Move your pointer — she follows it
+        </div>
+      )}
     </div>
   );
 }
