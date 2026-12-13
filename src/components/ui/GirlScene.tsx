@@ -38,6 +38,7 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
   const { camera } = useThree();
   const headBone = useRef<THREE.Object3D | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const smooth = useRef({ x: 0, y: 0 });
 
   // Recolour once, on load.
   //
@@ -115,20 +116,24 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
   }, [mood, actions]);
 
   useFrame((state, delta) => {
-    // The mixer has to run first: it writes the head bone every frame, so
-    // anything set before it is overwritten. This was why she never looked
-    // at the pointer.
+    // The mixer writes the head bone's rotation from scratch every frame, so
+    // the pointer offset has to be added *after* it, and it has to be an
+    // additive offset rather than a damped assignment — a damped assignment
+    // gets reset to the animation's value each frame and never accumulates.
     if (mixer) mixer.update(delta);
-
-    if (headBone.current) {
-      const targetY = THREE.MathUtils.clamp(state.pointer.x * 0.55, -0.55, 0.55);
-      const targetX = THREE.MathUtils.clamp(-state.pointer.y * 0.3, -0.3, 0.3);
-      headBone.current.rotation.y += (targetY - headBone.current.rotation.y) * Math.min(1, delta * 6);
-      headBone.current.rotation.x += (targetX - headBone.current.rotation.x) * Math.min(1, delta * 6);
-    }
 
     pointer.current.x = state.pointer.x;
     pointer.current.y = state.pointer.y;
+
+    // Damp the pointer itself so the turn is smooth.
+    const k = Math.min(1, delta * 6);
+    smooth.current.x += (pointer.current.x - smooth.current.x) * k;
+    smooth.current.y += (pointer.current.y - smooth.current.y) * k;
+
+    if (headBone.current) {
+      headBone.current.rotation.y += THREE.MathUtils.clamp(smooth.current.x * 0.6, -0.6, 0.6);
+      headBone.current.rotation.x += THREE.MathUtils.clamp(-smooth.current.y * 0.32, -0.32, 0.32);
+    }
   });
 
   return (
