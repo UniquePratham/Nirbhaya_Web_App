@@ -460,8 +460,11 @@ export default function GirlScene({ className }: { className?: string }) {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 0.95, 4.3], fov: 34 }}
+        camera={{ position: [0, 0.63, 3.7], fov: 34 }}
         gl={{ antialias: true, alpha: true }}
+        // The character spans y -0.24 to 1.50, so its centre is 0.63. The
+        // default camera looks at the origin, which cropped her head.
+        onCreated={({ camera }) => camera.lookAt(0, 0.63, 0)}
       >
         <ambientLight intensity={0.7} />
         <directionalLight
