@@ -355,16 +355,12 @@ const LandingPage = () => {
  </div>
  )}
  </div>
- {/* Overlay content */}
- <div className="absolute bottom-6 left-6 right-6">
- <div className="bg-white/90 backdrop-blur-lg rounded-2xl p-4 shadow-xl" style={{ border: '2px solid var(--primary)', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
- <div className="flex items-center space-x-3">
- <div className="w-4 h-4 rounded-full animate-pulse shadow-lg" style={{ background: 'linear-gradient(135deg, var(--primary), var(--accent))' }}></div>
- <span className="text-sm font-bold text-gray-800 drop-shadow-sm">Strong & Confident</span>
- </div>
- <p className="text-xs text-gray-600 mt-1 font-medium">Your safety companion, always ready</p>
- </div>
- </div>
+                {/* A single line of copy, not a card over her legs. */}
+                <div className="absolute bottom-4 left-0 right-0 text-center">
+                  <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    Your safety companion, always ready
+                  </p>
+                </div>
  </div>
  </div>
 
