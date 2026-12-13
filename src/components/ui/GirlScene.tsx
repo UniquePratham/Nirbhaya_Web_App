@@ -2,248 +2,418 @@
 
 import React, { useRef, useState, useMemo, Suspense } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Float, ContactShadows, Environment } from '@react-three/drei';
+import { ContactShadows, Environment, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 
 /**
- * A small, friendly 3D character built from primitives.
+ * A small schoolgirl, built from geometry.
  *
- * The landing page used to embed a stock Spline scene of a black robot. It was
- * a 6.4 MB runtime plus a remote .splinecode download, it read as menacing on a
- * women's-safety product, and it was the same asset every shadcn "spotlight"
- * demo ships. This replaces it with a character that belongs to the product:
- * a girl in the app's own palette, built from geometry so there is no remote
- * asset and no extra runtime.
+ * The landing page used to embed a stock Spline scene of a black robot — a
+ * 6.4 MB runtime plus a remote download, and the same asset every shadcn
+ * "spotlight" demo ships. This replaces it with a character that belongs to
+ * the product.
  *
- * She follows the pointer with her head and eyes, blinks, waves when you hover
- * her, and bobs gently. Everything is driven by useFrame, so it costs one
- * render loop and no React re-renders.
+ * Proportions follow a stylised child rather than a doll: a head about a fifth
+ * of the total height, a short torso, and limbs with real taper. The face is
+ * built from separate parts — sclera, iris, pupil, catchlight, brow, lash line
+ * — so it reads as a face rather than two dots. Hair is a swept cap plus a
+ * fringe of individual strands, a braid, and a ribbon.
+ *
+ * She looks at the pointer, blinks on a random interval, breathes, shifts her
+ * weight, and waves when you hover her. All of it runs in useFrame, so there
+ * are no React re-renders per frame.
  */
 
 type Mood = 'idle' | 'wave' | 'happy';
 
-const SKIN = '#f0c3a4';
-const SKIN_SHADE = '#e0ab8b';
-const HAIR = '#3a2418';
-const HAIR_LIGHT = '#4d3122';
-const DRESS = '#c56ca1';
-const DRESS_DARK = '#a9558a';
-const SHOE = '#4a3b52';
-const EYE = '#2b1d16';
-const BLUSH = '#e88fa8';
+const SKIN = '#f2c9a8';
+const SKIN_SHADE = '#e0b092';
+const SKIN_BLUSH = '#e88f9e';
+const HAIR = '#2f1d14';
+const HAIR_MID = '#3d271b';
+const HAIR_HI = '#4a3122';
+const UNIFORM = '#c56ca1';
+const UNIFORM_DARK = '#a9558a';
+const COLLAR = '#fdfbfc';
+const RIBBON = '#b8457f';
+const SOCK = '#fdfbfc';
+const SHOE = '#3b2b33';
+const IRIS = '#5b3a24';
+const PUPIL = '#1a1210';
+const LASH = '#241610';
+const BROW = '#3a2418';
 
-/** Head + eyes + hair, tracking the pointer. */
-function Head({ pointer, mood }: { pointer: React.MutableRefObject<{ x: number; y: number }>; mood: Mood }) {
+/** A tapered limb: a capsule with a slight scale so it is not a plain tube. */
+function Limb({
+  from,
+  to,
+  radius,
+  color,
+  taper = 0.82,
+}: {
+  from: [number, number, number];
+  to: [number, number, number];
+  radius: number;
+  color: string;
+  taper?: number;
+}) {
+  const { position, quaternion, length } = useMemo(() => {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...to);
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+    const q = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      dir.clone().normalize()
+    );
+    return { position: mid, quaternion: q, length: len };
+  }, [from, to]);
+
+  return (
+    <mesh position={position} quaternion={quaternion} castShadow>
+      <capsuleGeometry args={[radius * taper, Math.max(0.01, length - radius), 8, 16]} />
+      <meshStandardMaterial color={color} roughness={0.68} />
+    </mesh>
+  );
+}
+
+/** One eye: sclera, iris, pupil, catchlight, lash line and brow. */
+function Eye({
+  side,
+  blinkRef,
+  look,
+}: {
+  side: 1 | -1;
+  blinkRef: React.MutableRefObject<number>;
+  look: React.MutableRefObject<{ x: number; y: number }>;
+}) {
   const group = useRef<THREE.Group>(null);
-  const eyeL = useRef<THREE.Mesh>(null);
-  const eyeR = useRef<THREE.Mesh>(null);
-  const lidL = useRef<THREE.Mesh>(null);
-  const lidR = useRef<THREE.Mesh>(null);
+  const lid = useRef<THREE.Mesh>(null);
+
+  useFrame((_, delta) => {
+    if (group.current) {
+      const tx = look.current.x * 0.012;
+      const ty = look.current.y * 0.008;
+      group.current.position.x += (side * 0.088 + tx - group.current.position.x) * Math.min(1, delta * 12);
+      group.current.position.y += (0.015 + ty - group.current.position.y) * Math.min(1, delta * 12);
+    }
+    if (lid.current) {
+      lid.current.scale.y = blinkRef.current;
+    }
+  });
+
+  return (
+    <group ref={group} position={[side * 0.088, 0.015, 0.245]}>
+      {/* Sclera — slightly flattened so it sits in the socket */}
+      <mesh scale={[1, 0.92, 0.55]}>
+        <sphereGeometry args={[0.052, 24, 24]} />
+        <meshStandardMaterial color="#fdfaf8" roughness={0.28} />
+      </mesh>
+      {/* Iris */}
+      <mesh position={[0, 0, 0.026]} scale={[1, 1, 0.5]}>
+        <sphereGeometry args={[0.031, 24, 24]} />
+        <meshStandardMaterial color={IRIS} roughness={0.22} />
+      </mesh>
+      {/* Pupil */}
+      <mesh position={[0, 0, 0.038]} scale={[1, 1, 0.4]}>
+        <sphereGeometry args={[0.016, 20, 20]} />
+        <meshStandardMaterial color={PUPIL} roughness={0.15} />
+      </mesh>
+      {/* Catchlight — the single detail that makes an eye look alive */}
+      <mesh position={[0.011, 0.012, 0.045]}>
+        <sphereGeometry args={[0.0075, 12, 12]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      {/* Upper lash line */}
+      <mesh position={[0, 0.036, 0.03]} rotation={[0.25, 0, 0]}>
+        <torusGeometry args={[0.05, 0.006, 8, 20, Math.PI]} />
+        <meshStandardMaterial color={LASH} roughness={0.5} />
+      </mesh>
+      {/* Eyelid, scaled on blink */}
+      <mesh ref={lid} position={[0, 0.004, 0.036]} scale={[1, 0, 1]}>
+        <circleGeometry args={[0.056, 24]} />
+        <meshStandardMaterial color={SKIN} roughness={0.66} />
+      </mesh>
+      {/* Brow */}
+      <mesh position={[0, 0.082, 0.028]} rotation={[0, 0, side * -0.12]}>
+        <capsuleGeometry args={[0.0075, 0.052, 6, 12]} />
+        <meshStandardMaterial color={BROW} roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+function Head({
+  pointer,
+  mood,
+}: {
+  pointer: React.MutableRefObject<{ x: number; y: number }>;
+  mood: Mood;
+}) {
+  const group = useRef<THREE.Group>(null);
   const blink = useRef(0);
   const nextBlink = useRef(2 + Math.random() * 3);
+  const look = useRef({ x: 0, y: 0 });
 
   useFrame((state, delta) => {
     const g = group.current;
     if (!g) return;
 
-    // Head turns toward the pointer, damped and clamped so it never spins.
-    const targetY = THREE.MathUtils.clamp(pointer.current.x * 0.45, -0.45, 0.45);
-    const targetX = THREE.MathUtils.clamp(-pointer.current.y * 0.28, -0.28, 0.28);
+    const targetY = THREE.MathUtils.clamp(pointer.current.x * 0.5, -0.5, 0.5);
+    const targetX = THREE.MathUtils.clamp(-pointer.current.y * 0.3, -0.3, 0.3);
     g.rotation.y += (targetY - g.rotation.y) * Math.min(1, delta * 6);
     g.rotation.x += (targetX - g.rotation.x) * Math.min(1, delta * 6);
 
-    // Eyes lead the head slightly.
-    const eyeX = THREE.MathUtils.clamp(pointer.current.x * 0.012, -0.012, 0.012);
-    const eyeY = THREE.MathUtils.clamp(-pointer.current.y * 0.008, -0.008, 0.008);
-    if (eyeL.current) {
-      eyeL.current.position.x += (0.075 + eyeX - eyeL.current.position.x) * Math.min(1, delta * 10);
-      eyeL.current.position.y += (0.02 + eyeY - eyeL.current.position.y) * Math.min(1, delta * 10);
-    }
-    if (eyeR.current) {
-      eyeR.current.position.x += (-0.075 + eyeX - eyeR.current.position.x) * Math.min(1, delta * 10);
-      eyeR.current.position.y += (0.02 + eyeY - eyeR.current.position.y) * Math.min(1, delta * 10);
-    }
+    look.current.x = pointer.current.x;
+    look.current.y = pointer.current.y;
 
-    // Blink: squash the eyes for ~120ms every few seconds.
     nextBlink.current -= delta;
     if (nextBlink.current <= 0) {
       blink.current = 1;
-      nextBlink.current = 2.5 + Math.random() * 3.5;
+      nextBlink.current = 2.4 + Math.random() * 3.6;
     }
     if (blink.current > 0) {
-      blink.current = Math.max(0, blink.current - delta * 8);
-      const s = blink.current; // 0 = open, 1 = closed
-      if (lidL.current) lidL.current.scale.y = s;
-      if (lidR.current) lidR.current.scale.y = s;
+      blink.current = Math.max(0, blink.current - delta * 9);
     }
 
-    // A small happy tilt when she is waving.
-    const tilt = mood === 'wave' ? Math.sin(state.clock.elapsedTime * 6) * 0.06 : 0;
+    const tilt = mood === 'wave' ? Math.sin(state.clock.elapsedTime * 5) * 0.05 : 0;
     g.rotation.z += (tilt - g.rotation.z) * Math.min(1, delta * 5);
   });
 
   return (
-    <group ref={group} position={[0, 1.02, 0]}>
-      {/* Head */}
-      <mesh castShadow>
-        <sphereGeometry args={[0.34, 32, 32]} />
-        <meshStandardMaterial color={SKIN} roughness={0.62} metalness={0} />
+    <group ref={group} position={[0, 1.16, 0]}>
+      {/* Skull — slightly taller than wide, jaw tapered by a second sphere */}
+      <mesh castShadow scale={[1, 1.06, 0.96]}>
+        <sphereGeometry args={[0.3, 40, 40]} />
+        <meshStandardMaterial color={SKIN} roughness={0.66} />
+      </mesh>
+      {/* Jaw / chin */}
+      <mesh position={[0, -0.13, 0.03]} scale={[0.82, 0.72, 0.86]}>
+        <sphereGeometry args={[0.24, 32, 32]} />
+        <meshStandardMaterial color={SKIN} roughness={0.66} />
+      </mesh>
+
+      {/* Ears */}
+      <mesh position={[0.295, -0.01, 0]} scale={[0.5, 1, 0.7]}>
+        <sphereGeometry args={[0.062, 20, 20]} />
+        <meshStandardMaterial color={SKIN_SHADE} roughness={0.7} />
+      </mesh>
+      <mesh position={[-0.295, -0.01, 0]} scale={[0.5, 1, 0.7]}>
+        <sphereGeometry args={[0.062, 20, 20]} />
+        <meshStandardMaterial color={SKIN_SHADE} roughness={0.7} />
+      </mesh>
+
+      <Eye side={1} blinkRef={blink} look={look} />
+      <Eye side={-1} blinkRef={blink} look={look} />
+
+      {/* Nose — a small wedge, not a sphere */}
+      <mesh position={[0, -0.055, 0.285]} rotation={[0.35, 0, 0]} scale={[0.7, 1, 0.7]}>
+        <coneGeometry args={[0.022, 0.05, 12]} />
+        <meshStandardMaterial color={SKIN_SHADE} roughness={0.7} />
+      </mesh>
+
+      {/* Mouth — a soft smile */}
+      <mesh position={[0, -0.135, 0.268]} rotation={[0.15, 0, Math.PI]}>
+        <torusGeometry args={[0.042, 0.009, 8, 24, Math.PI]} />
+        <meshStandardMaterial color="#a85a63" roughness={0.55} />
       </mesh>
 
       {/* Cheeks */}
-      <mesh position={[0.19, -0.06, 0.26]}>
-        <sphereGeometry args={[0.055, 16, 16]} />
-        <meshStandardMaterial color={BLUSH} roughness={0.9} transparent opacity={0.55} />
+      <mesh position={[0.17, -0.075, 0.235]} scale={[1, 0.8, 0.4]}>
+        <sphereGeometry args={[0.055, 20, 20]} />
+        <meshStandardMaterial color={SKIN_BLUSH} roughness={0.9} transparent opacity={0.42} />
       </mesh>
-      <mesh position={[-0.19, -0.06, 0.26]}>
-        <sphereGeometry args={[0.055, 16, 16]} />
-        <meshStandardMaterial color={BLUSH} roughness={0.9} transparent opacity={0.55} />
-      </mesh>
-
-      {/* Eyes */}
-      <mesh ref={eyeL} position={[0.075, 0.02, 0.3]}>
-        <sphereGeometry args={[0.042, 16, 16]} />
-        <meshStandardMaterial color={EYE} roughness={0.25} />
-      </mesh>
-      <mesh ref={eyeR} position={[-0.075, 0.02, 0.3]}>
-        <sphereGeometry args={[0.042, 16, 16]} />
-        <meshStandardMaterial color={EYE} roughness={0.25} />
+      <mesh position={[-0.17, -0.075, 0.235]} scale={[1, 0.8, 0.4]}>
+        <sphereGeometry args={[0.055, 20, 20]} />
+        <meshStandardMaterial color={SKIN_BLUSH} roughness={0.9} transparent opacity={0.42} />
       </mesh>
 
-      {/* Eyelids: flat discs that scale up only while blinking, so the eyes
-          stay visible the rest of the time. */}
-      <mesh ref={lidL} position={[0.075, 0.02, 0.338]} scale={[1, 0, 1]}>
-        <circleGeometry args={[0.052, 20]} />
-        <meshStandardMaterial color={SKIN} roughness={0.62} />
-      </mesh>
-      <mesh ref={lidR} position={[-0.075, 0.02, 0.338]} scale={[1, 0, 1]}>
-        <circleGeometry args={[0.052, 20]} />
-        <meshStandardMaterial color={SKIN} roughness={0.62} />
+      {/* Hair: swept cap */}
+      <mesh position={[0, 0.035, -0.012]} scale={[1.07, 1.05, 1.07]}>
+        <sphereGeometry args={[0.3, 40, 40, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+        <meshStandardMaterial color={HAIR} roughness={0.74} />
       </mesh>
 
-      {/* Smile */}
-      <mesh position={[0, -0.1, 0.3]} rotation={[0, 0, 0]}>
-        <torusGeometry args={[0.055, 0.011, 8, 20, Math.PI]} />
-        <meshStandardMaterial color="#8d4a5c" roughness={0.6} />
+      {/* Fringe: individual strands across the forehead */}
+      {useMemo(
+        () =>
+          Array.from({ length: 9 }, (_, i) => {
+            const t = (i - 4) / 4;
+            return {
+              key: i,
+              x: t * 0.2,
+              y: 0.245 - Math.abs(t) * 0.03,
+              z: 0.235 - Math.abs(t) * 0.03,
+              rot: t * 0.5,
+              len: 0.1 - Math.abs(t) * 0.025,
+            };
+          }),
+        []
+      ).map((s) => (
+        <mesh key={s.key} position={[s.x, s.y, s.z]} rotation={[0.28, 0, s.rot]}>
+          <capsuleGeometry args={[0.026, s.len, 6, 12]} />
+          <meshStandardMaterial color={HAIR_MID} roughness={0.74} />
+        </mesh>
+      ))}
+
+      {/* Side locks framing the face */}
+      <mesh position={[0.255, -0.06, 0.06]} rotation={[0, 0, 0.22]}>
+        <capsuleGeometry args={[0.045, 0.3, 8, 16]} />
+        <meshStandardMaterial color={HAIR} roughness={0.74} />
+      </mesh>
+      <mesh position={[-0.255, -0.06, 0.06]} rotation={[0, 0, -0.22]}>
+        <capsuleGeometry args={[0.045, 0.3, 8, 16]} />
+        <meshStandardMaterial color={HAIR} roughness={0.74} />
       </mesh>
 
-      {/* Hair: a cap plus a bun and two side strands */}
-      <mesh position={[0, 0.075, -0.015]} scale={[1.06, 1.02, 1.06]}>
-        <sphereGeometry args={[0.348, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.46]} />
-        <meshStandardMaterial color={HAIR} roughness={0.78} />
-      </mesh>
-      <mesh position={[0, 0.3, -0.16]}>
-        <sphereGeometry args={[0.15, 24, 24]} />
-        <meshStandardMaterial color={HAIR_LIGHT} roughness={0.78} />
-      </mesh>
-      <mesh position={[0.3, -0.02, 0.02]} rotation={[0, 0, 0.35]}>
-        <capsuleGeometry args={[0.05, 0.3, 8, 16]} />
-        <meshStandardMaterial color={HAIR} roughness={0.78} />
-      </mesh>
-      <mesh position={[-0.3, -0.02, 0.02]} rotation={[0, 0, -0.35]}>
-        <capsuleGeometry args={[0.05, 0.3, 8, 16]} />
-        <meshStandardMaterial color={HAIR} roughness={0.78} />
-      </mesh>
+      {/* Braid down the back */}
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[0, -0.02 - i * 0.085, -0.27]} scale={[1 - i * 0.12, 1, 1 - i * 0.12]}>
+          <sphereGeometry args={[0.062, 20, 20]} />
+          <meshStandardMaterial color={i % 2 ? HAIR_MID : HAIR} roughness={0.74} />
+        </mesh>
+      ))}
 
-      {/* Hair bow */}
-      <group position={[0.24, 0.24, 0.12]} rotation={[0, 0, -0.5]}>
+      {/* Ribbon */}
+      <group position={[0.2, 0.235, 0.1]} rotation={[0, 0, -0.55]}>
         <mesh>
-          <sphereGeometry args={[0.06, 16, 16]} />
-          <meshStandardMaterial color={DRESS} roughness={0.5} />
+          <sphereGeometry args={[0.032, 16, 16]} />
+          <meshStandardMaterial color={RIBBON} roughness={0.45} />
         </mesh>
-        <mesh position={[0.09, 0.02, 0]} scale={[1.4, 0.8, 0.6]}>
-          <sphereGeometry args={[0.06, 16, 16]} />
-          <meshStandardMaterial color={DRESS} roughness={0.5} />
+        <mesh position={[0.062, 0.012, 0]} scale={[1.5, 0.85, 0.55]}>
+          <sphereGeometry args={[0.045, 16, 16]} />
+          <meshStandardMaterial color={RIBBON} roughness={0.45} />
         </mesh>
-        <mesh position={[-0.09, 0.02, 0]} scale={[1.4, 0.8, 0.6]}>
-          <sphereGeometry args={[0.06, 16, 16]} />
-          <meshStandardMaterial color={DRESS} roughness={0.5} />
+        <mesh position={[-0.062, 0.012, 0]} scale={[1.5, 0.85, 0.55]}>
+          <sphereGeometry args={[0.045, 16, 16]} />
+          <meshStandardMaterial color={RIBBON} roughness={0.45} />
         </mesh>
       </group>
     </group>
   );
 }
 
-/** Torso, arms and legs. The right arm waves when `mood` is 'wave'. */
 function Body({ mood }: { mood: Mood }) {
   const armR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
+  const torso = useRef<THREE.Group>(null);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
+
     if (armR.current) {
-      const target = mood === 'wave' ? -2.1 + Math.sin(t * 9) * 0.28 : -0.12 + Math.sin(t * 1.4) * 0.05;
+      const target = mood === 'wave' ? -2.25 + Math.sin(t * 8) * 0.3 : -0.1 + Math.sin(t * 1.3) * 0.04;
       armR.current.rotation.z += (target - armR.current.rotation.z) * Math.min(1, delta * 7);
     }
     if (armL.current) {
-      const target = 0.12 + Math.sin(t * 1.4 + 1) * 0.05;
+      const target = 0.1 + Math.sin(t * 1.3 + 1.1) * 0.04;
       armL.current.rotation.z += (target - armL.current.rotation.z) * Math.min(1, delta * 7);
+    }
+    // Breathing: a small vertical scale on the torso.
+    if (torso.current) {
+      const breath = 1 + Math.sin(t * 1.7) * 0.012;
+      torso.current.scale.y += (breath - torso.current.scale.y) * Math.min(1, delta * 3);
     }
   });
 
   return (
-    <group position={[0, 0.42, 0]}>
-      {/* Dress */}
-      <mesh castShadow position={[0, 0.06, 0]}>
-        <coneGeometry args={[0.34, 0.62, 32, 1, true]} />
-        <meshStandardMaterial color={DRESS} roughness={0.72} side={THREE.DoubleSide} />
-      </mesh>
-      {/* Collar */}
-      <mesh position={[0, 0.34, 0]}>
-        <cylinderGeometry args={[0.15, 0.17, 0.08, 24]} />
-        <meshStandardMaterial color={DRESS_DARK} roughness={0.7} />
-      </mesh>
+    <group position={[0, 0.52, 0]}>
+      <group ref={torso}>
+        {/* Torso — a rounded box reads as a body, not a cone */}
+        <RoundedBox args={[0.34, 0.42, 0.22]} radius={0.09} smoothness={4} castShadow position={[0, 0.1, 0]}>
+          <meshStandardMaterial color={UNIFORM} roughness={0.72} />
+        </RoundedBox>
 
-      {/* Arms */}
-      <group ref={armR} position={[0.24, 0.28, 0]}>
-        <mesh castShadow position={[0, -0.16, 0]}>
-          <capsuleGeometry args={[0.055, 0.26, 8, 16]} />
-          <meshStandardMaterial color={SKIN} roughness={0.62} />
+        {/* Skirt — a short pleated flare */}
+        <mesh position={[0, -0.16, 0]} castShadow>
+          <cylinderGeometry args={[0.2, 0.34, 0.26, 24, 1, true]} />
+          <meshStandardMaterial color={UNIFORM} roughness={0.72} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, -0.32, 0]}>
-          <sphereGeometry args={[0.062, 16, 16]} />
-          <meshStandardMaterial color={SKIN} roughness={0.62} />
+        {/* Pleat lines */}
+        {Array.from({ length: 10 }, (_, i) => {
+          const a = (i / 10) * Math.PI * 2;
+          return (
+            <mesh
+              key={i}
+              position={[Math.sin(a) * 0.27, -0.16, Math.cos(a) * 0.27]}
+              rotation={[0, a, 0]}
+            >
+              <boxGeometry args={[0.006, 0.25, 0.02]} />
+              <meshStandardMaterial color={UNIFORM_DARK} roughness={0.75} />
+            </mesh>
+          );
+        })}
+
+        {/* Collar */}
+        <mesh position={[0, 0.31, 0.02]} rotation={[0.1, 0, 0]}>
+          <cylinderGeometry args={[0.13, 0.15, 0.05, 24]} />
+          <meshStandardMaterial color={COLLAR} roughness={0.6} />
+        </mesh>
+        {/* Neck ribbon */}
+        <mesh position={[0, 0.27, 0.115]} rotation={[0.2, 0, 0]}>
+          <boxGeometry args={[0.07, 0.05, 0.02]} />
+          <meshStandardMaterial color={RIBBON} roughness={0.45} />
         </mesh>
       </group>
-      <group ref={armL} position={[-0.24, 0.28, 0]}>
-        <mesh castShadow position={[0, -0.16, 0]}>
-          <capsuleGeometry args={[0.055, 0.26, 8, 16]} />
-          <meshStandardMaterial color={SKIN} roughness={0.62} />
+
+      {/* Neck */}
+      <mesh position={[0, 0.36, 0]}>
+        <cylinderGeometry args={[0.062, 0.07, 0.1, 20]} />
+        <meshStandardMaterial color={SKIN_SHADE} roughness={0.68} />
+      </mesh>
+
+      {/* Arms — upper and fore, with a hand */}
+      <group ref={armR} position={[0.185, 0.26, 0]}>
+        <Limb from={[0, 0, 0]} to={[0.02, -0.17, 0]} radius={0.045} color={SKIN} />
+        <Limb from={[0.02, -0.17, 0]} to={[0.03, -0.32, 0.01]} radius={0.038} color={SKIN} />
+        <mesh position={[0.03, -0.35, 0.012]} scale={[0.85, 1, 0.7]}>
+          <sphereGeometry args={[0.05, 20, 20]} />
+          <meshStandardMaterial color={SKIN} roughness={0.66} />
         </mesh>
-        <mesh position={[0, -0.32, 0]}>
-          <sphereGeometry args={[0.062, 16, 16]} />
-          <meshStandardMaterial color={SKIN} roughness={0.62} />
+        {/* Short sleeve */}
+        <mesh position={[0, -0.03, 0]}>
+          <cylinderGeometry args={[0.062, 0.058, 0.1, 20]} />
+          <meshStandardMaterial color={UNIFORM} roughness={0.72} />
+        </mesh>
+      </group>
+      <group ref={armL} position={[-0.185, 0.26, 0]}>
+        <Limb from={[0, 0, 0]} to={[-0.02, -0.17, 0]} radius={0.045} color={SKIN} />
+        <Limb from={[-0.02, -0.17, 0]} to={[-0.03, -0.32, 0.01]} radius={0.038} color={SKIN} />
+        <mesh position={[-0.03, -0.35, 0.012]} scale={[0.85, 1, 0.7]}>
+          <sphereGeometry args={[0.05, 20, 20]} />
+          <meshStandardMaterial color={SKIN} roughness={0.66} />
+        </mesh>
+        <mesh position={[0, -0.03, 0]}>
+          <cylinderGeometry args={[0.062, 0.058, 0.1, 20]} />
+          <meshStandardMaterial color={UNIFORM} roughness={0.72} />
         </mesh>
       </group>
 
-      {/* Legs */}
-      <mesh castShadow position={[0.1, -0.42, 0]}>
-        <capsuleGeometry args={[0.055, 0.2, 8, 16]} />
-        <meshStandardMaterial color={SKIN_SHADE} roughness={0.65} />
-      </mesh>
-      <mesh castShadow position={[-0.1, -0.42, 0]}>
-        <capsuleGeometry args={[0.055, 0.2, 8, 16]} />
-        <meshStandardMaterial color={SKIN_SHADE} roughness={0.65} />
-      </mesh>
-
-      {/* Shoes */}
-      <mesh position={[0.1, -0.56, 0.03]}>
-        <sphereGeometry args={[0.075, 16, 16]} />
-        <meshStandardMaterial color={SHOE} roughness={0.6} />
-      </mesh>
-      <mesh position={[-0.1, -0.56, 0.03]}>
-        <sphereGeometry args={[0.075, 16, 16]} />
-        <meshStandardMaterial color={SHOE} roughness={0.6} />
-      </mesh>
+      {/* Legs — thigh, calf, sock, shoe */}
+      {[1, -1].map((side) => (
+        <group key={side} position={[side * 0.085, -0.3, 0]}>
+          <Limb from={[0, 0, 0]} to={[0, -0.2, 0]} radius={0.052} color={SKIN_SHADE} />
+          <Limb from={[0, -0.2, 0]} to={[0, -0.38, 0]} radius={0.042} color={SKIN_SHADE} />
+          {/* Knee sock */}
+          <mesh position={[0, -0.32, 0]}>
+            <cylinderGeometry args={[0.046, 0.042, 0.14, 20]} />
+            <meshStandardMaterial color={SOCK} roughness={0.8} />
+          </mesh>
+          {/* Shoe */}
+          <mesh position={[0, -0.42, 0.03]} scale={[0.9, 0.7, 1.35]} castShadow>
+            <sphereGeometry args={[0.055, 20, 20]} />
+            <meshStandardMaterial color={SHOE} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
 
-/** Reads the pointer and normalises it to -1..1 for the character to follow. */
 function PointerTracker({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number }> }) {
-  const { size } = useThree();
   useFrame((state) => {
-    pointer.current.x = (state.pointer.x * size.width) / Math.max(size.width, 1);
+    pointer.current.x = state.pointer.x;
     pointer.current.y = state.pointer.y;
   });
   return null;
@@ -255,18 +425,18 @@ function Character({ mood }: { mood: Mood }) {
 
   useFrame((state, delta) => {
     if (!root.current) return;
-    // Gentle idle bob.
-    const bob = Math.sin(state.clock.elapsedTime * 1.6) * 0.018;
+    const bob = Math.sin(state.clock.elapsedTime * 1.5) * 0.012;
     root.current.position.y += (bob - root.current.position.y) * Math.min(1, delta * 4);
+    // Weight shift
+    const sway = Math.sin(state.clock.elapsedTime * 0.9) * 0.012;
+    root.current.rotation.z += (sway - root.current.rotation.z) * Math.min(1, delta * 2);
   });
 
   return (
     <group ref={root}>
       <PointerTracker pointer={pointer} />
-      <Float speed={1.4} rotationIntensity={0.12} floatIntensity={0.28}>
-        <Head pointer={pointer} mood={mood} />
-        <Body mood={mood} />
-      </Float>
+      <Head pointer={pointer} mood={mood} />
+      <Body mood={mood} />
     </group>
   );
 }
@@ -274,42 +444,39 @@ function Character({ mood }: { mood: Mood }) {
 export default function GirlScene({ className }: { className?: string }) {
   const [mood, setMood] = useState<Mood>('idle');
 
-  const handleEnter = () => setMood('wave');
-  const handleLeave = () => setMood('idle');
-  const handleClick = () => {
-    setMood('happy');
-    window.setTimeout(() => setMood('idle'), 1200);
-  };
-
   return (
     <div
       className={className}
-      onPointerEnter={handleEnter}
-      onPointerLeave={handleLeave}
-      onClick={handleClick}
+      onPointerEnter={() => setMood('wave')}
+      onPointerLeave={() => setMood('idle')}
+      onClick={() => {
+        setMood('happy');
+        window.setTimeout(() => setMood('idle'), 1200);
+      }}
       role="img"
-      aria-label="A friendly 3D character waving. Move your pointer to make her look at you."
+      aria-label="A friendly 3D schoolgirl waving. Move your pointer and she looks at you."
       style={{ cursor: 'pointer', touchAction: 'manipulation' }}
     >
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 1.05, 3.9], fov: 40 }}
+        camera={{ position: [0, 0.95, 4.3], fov: 34 }}
         gl={{ antialias: true, alpha: true }}
       >
-        <ambientLight intensity={0.85} />
+        <ambientLight intensity={0.7} />
         <directionalLight
-          position={[2.5, 4, 3]}
-          intensity={1.5}
+          position={[2.2, 3.6, 2.8]}
+          intensity={2.1}
           castShadow
           shadow-mapSize={[1024, 1024]}
-          shadow-bias={-0.0005}
+          shadow-bias={-0.0004}
         />
-        <directionalLight position={[-3, 2, -2]} intensity={0.45} color="#ffd9ec" />
+        <directionalLight position={[-2.6, 1.8, -1.6]} intensity={0.6} color="#ffe3f0" />
+        <pointLight position={[0, 0.4, 2]} intensity={0.35} color="#fff4f8" />
         <Suspense fallback={null}>
           <Character mood={mood} />
-          <ContactShadows position={[0, -0.66, 0]} opacity={0.3} scale={3} blur={2.6} far={1.4} />
-          <Environment preset="sunset" />
+          <ContactShadows position={[0, -0.62, 0]} opacity={0.28} scale={2.6} blur={2.4} far={1.2} />
+          <Environment preset="apartment" />
         </Suspense>
       </Canvas>
     </div>
