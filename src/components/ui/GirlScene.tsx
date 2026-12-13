@@ -528,7 +528,7 @@ export default function GirlScene({ className }: { className?: string }) {
         dpr={[1, 2]}
         camera={{ position: [0, 0.66, 3.5], fov: 32 }}
         gl={{ antialias: true, alpha: true }}
-        onCreated={({ camera, scene }) => { camera.lookAt(0, 0.66, 0); (window as any).__scene = scene; (window as any).__camera = camera; }}
+        onCreated={({ camera }) => camera.lookAt(0, 0.66, 0)}
       >
         <ambientLight intensity={0.55} />
         {/* Key light, warm, from upper right */}
