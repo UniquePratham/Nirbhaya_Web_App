@@ -6,17 +6,15 @@ import { useGLTF, ContactShadows, Environment } from '@react-three/drei';
 import * as THREE from 'three';
 
 /**
- * A stylised anime girl, loaded from a GLB.
+ * A stylised anime girl.
  *
- * Model: "Anime Girl in T-Pose", CC0 1.0 (public domain), 19,300 triangles.
- * The source texture is a teal skirt and white top; the teal has been rotated
- * to the app's pink in the atlas itself, so no runtime tinting is needed and
- * the skin and hair keep their original tones.
+ * Model: "Anime Girl in T-Pose", CC0 1.0, 19,300 triangles. Two edits are
+ * baked into the GLB rather than done at runtime: the teal skirt is rotated to
+ * the app's pink in the texture atlas, and the T-pose arms are rotated down at
+ * the shoulder so she stands naturally.
  *
- * The model has no skeleton and no animations — it is a single static mesh.
- * So the life comes from the whole object rather than bones: she breathes,
- * shifts her weight, and leans toward the pointer. That reads as attention
- * without needing a rig.
+ * The mesh has no skeleton, so she cannot be posed per-bone. The life comes
+ * from the whole object: she breathes, sways, and leans toward the pointer.
  */
 
 const MODEL = '/models/girl.glb';
@@ -49,28 +47,23 @@ function Model({ mood, modelRef }: { mood: Mood; modelRef: React.MutableRefObjec
 
     const t = state.clock.elapsedTime;
 
-    // Damp the pointer so the lean is smooth rather than snapping.
     const k = Math.min(1, delta * 4);
     lean.current.x += (state.pointer.x - lean.current.x) * k;
     lean.current.y += (state.pointer.y - lean.current.y) * k;
 
-    // Lean toward the pointer. Small angles: she is a person, not a bobblehead.
     g.rotation.y = lean.current.x * 0.28;
     g.rotation.x = -lean.current.y * 0.1;
 
-    // Breathing: a slow vertical scale, plus a gentle sway.
     const breath = 1 + Math.sin(t * 1.5) * 0.008;
     g.scale.y = breath;
     g.rotation.z = Math.sin(t * 0.8) * 0.012;
 
-    // A small hop-and-settle when greeted.
     if (mood === 'greet') {
       greet.current = Math.min(1, greet.current + delta * 3);
     } else {
       greet.current = Math.max(0, greet.current - delta * 3);
     }
-    const hop = Math.sin(greet.current * Math.PI) * 0.035;
-    g.position.y = hop;
+    g.position.y = Math.sin(greet.current * Math.PI) * 0.035;
   });
 
   return (
@@ -91,7 +84,7 @@ function Framer({ target }: { target: React.MutableRefObject<THREE.Object3D | nu
   const tries = useRef(0);
 
   useFrame(() => {
-    if (tries.current > 30 || !target.current) return;
+    if (tries.current > 40 || !target.current) return;
     tries.current += 1;
 
     const box = new THREE.Box3().setFromObject(target.current);
@@ -101,8 +94,7 @@ function Framer({ target }: { target: React.MutableRefObject<THREE.Object3D | nu
 
     const centre = box.getCenter(new THREE.Vector3());
     const fov = (camera as THREE.PerspectiveCamera).fov * (Math.PI / 180);
-    // Fit the height with a little headroom.
-    const dist = (size.y / 2) / Math.tan(fov / 2) * 1.25;
+    const dist = (size.y / 2) / Math.tan(fov / 2) * 1.3;
 
     camera.position.set(0, centre.y, dist);
     camera.lookAt(0, centre.y, 0);
